@@ -4,7 +4,7 @@
 set -euo pipefail
 AWB_ROOT="${AWB_ROOT:?must be sourced from install.sh}"
 
-install_openvino_runtime() {
+install_openvino() {
     log_step "Installing OpenVINO GenAI runtime"
 
     local venv="$HOME/venvs/openvino"
@@ -19,7 +19,7 @@ install_openvino_runtime() {
     log_ok "OpenVINO GenAI runtime installed."
 }
 
-update_openvino_runtime() {
+update_openvino() {
     log_step "Updating OpenVINO GenAI runtime"
 
     local venv="$HOME/venvs/openvino"

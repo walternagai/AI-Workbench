@@ -73,13 +73,13 @@ update_runtimes() {
         && { safe_source "${AWB_ROOT}/runtimes/ollama/install.sh"; update_ollama; }
 
     is_true "${INSTALL_OPENVINO:-true}" \
-        && { safe_source "${AWB_ROOT}/runtimes/openvino/install.sh"; update_openvino_runtime; }
+        && { safe_source "${AWB_ROOT}/runtimes/openvino/install.sh"; update_openvino; }
 
     is_true "${INSTALL_ONNXRUNTIME:-true}" \
         && { safe_source "${AWB_ROOT}/runtimes/onnxruntime/install.sh"; update_onnxruntime; }
 
     is_true "${INSTALL_WHISPER:-true}" \
-        && { safe_source "${AWB_ROOT}/runtimes/whisper/install.sh"; update_whisper_cpp; }
+        && { safe_source "${AWB_ROOT}/runtimes/whisper/install.sh"; update_whisper; }
 }
 
 update_models() {

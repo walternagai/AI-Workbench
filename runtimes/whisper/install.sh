@@ -6,7 +6,7 @@ AWB_ROOT="${AWB_ROOT:?must be sourced from install.sh}"
 
 AWB_WHISPER_SRC="${AI_HOME:-$HOME/ai}/src/whisper.cpp"
 
-install_whisper_cpp() {
+install_whisper() {
     log_step "Installing whisper.cpp"
 
     require_cmd git "cloning whisper.cpp"
@@ -38,13 +38,13 @@ install_whisper_cpp() {
     log_ok "whisper.cpp built and linked into ${AI_HOME:-$HOME/ai}/bin/"
 }
 
-update_whisper_cpp() {
+update_whisper() {
     log_step "Updating whisper.cpp"
     [[ -d "$AWB_WHISPER_SRC" ]] || fail_loud "whisper.cpp not installed yet; run install first."
-    install_whisper_cpp
+    install_whisper
 }
 
-remove_whisper_cpp() {
+remove_whisper() {
     log_step "Removing whisper.cpp"
     rm -rf "$AWB_WHISPER_SRC"
     rm -f "${AI_HOME:-$HOME/ai}/bin/whisper-cli"

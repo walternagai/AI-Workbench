@@ -278,9 +278,9 @@ section_runtimes() {
     log_step "Installing runtimes"
     is_true "${INSTALL_LLAMACPP:-true}" && { safe_source "${AWB_ROOT}/runtimes/llama.cpp/install.sh"; install_llama_cpp; }
     is_true "${INSTALL_OLLAMA:-true}"   && { safe_source "${AWB_ROOT}/runtimes/ollama/install.sh"; install_ollama; }
-    is_true "${INSTALL_OPENVINO:-true}" && { safe_source "${AWB_ROOT}/runtimes/openvino/install.sh"; install_openvino_runtime; }
+    is_true "${INSTALL_OPENVINO:-true}" && { safe_source "${AWB_ROOT}/runtimes/openvino/install.sh"; install_openvino; }
     is_true "${INSTALL_ONNXRUNTIME:-true}" && { safe_source "${AWB_ROOT}/runtimes/onnxruntime/install.sh"; install_onnxruntime; }
-    is_true "${INSTALL_WHISPER:-true}"  && { safe_source "${AWB_ROOT}/runtimes/whisper/install.sh"; install_whisper_cpp; }
+    is_true "${INSTALL_WHISPER:-true}"  && { safe_source "${AWB_ROOT}/runtimes/whisper/install.sh"; install_whisper; }
 }
 
 section_models() {
