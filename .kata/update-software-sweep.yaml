@@ -5,8 +5,8 @@ domain: coding
 done: Pins do ComfyUI (Dockerfile/compose/config.env/install.sh) e das GitHub Actions
   nas versões upstream estáveis; imagem 0.47.0 construída e smoke test de imports
   ok; shellcheck + bats + pytest verdes; container awb-comfyui intocado em 0.43.2
-  durante a tarefa de pins; riscos remanescentes documentados. [A recriação do
-  container veio depois, como instrução separada — registrada em auth/pending.]
+  durante a tarefa de pins; riscos remanescentes documentados. [A recriação do container
+  veio depois, como instrução separada — registrada em auth/pending.]
 kata_version: 0.18.0
 fit:
   trivial: false
@@ -58,13 +58,12 @@ simplify:
   skipped: false
 intent:
   code_does: Dockerfile/compose/config.env/install.sh constroem e apontam para ComfyUI
-    v0.47.0 sobre a base 0.42.1-cu128-restore; o CI usa actions/checkout@v7 e
-    actions/setup-python@v7.
+    v0.47.0 sobre a base 0.42.1-cu128-restore; o CI usa actions/checkout@v7 e actions/setup-python@v7.
   check_expects: O build imprime comfyui_version 0.47.0/torch 2.7.1+cu128 e o quick
     test carrega todos os custom nodes; nenhum teste local exercita as actions v7.
-  spec_says: 'Upstream em 2026-12-06: ComfyUI v0.47.0, actions/checkout v7.0.1 e
-    actions/setup-python v7.1.0; comentários e config atualizados para refletir os
-    pins. O usuário pediu a atualização.'
+  spec_says: 'Upstream em 2026-12-06: ComfyUI v0.47.0, actions/checkout v7.0.1 e actions/setup-python
+    v7.1.0; comentários e config atualizados para refletir os pins. O usuário pediu
+    a atualização.'
   all_agree: true
   conflict_resolution: ''
   answered: true
@@ -144,3 +143,4 @@ artifact:
   twins_owed: false
   twins_present: false
 base_commit: 3ec4d1be3878071d45335e50952a5eb5a7388866
+approved_commit: 4eba620817af10e1e2160319cc86eb7b171bc0ff
