@@ -1,0 +1,11 @@
+# Gates reais deste repositório (bash framework), os mesmos que o CI roda em
+# .github/workflows/ci.yml. O perfil padrão `python` do kata (ruff + pytest)
+# não se aplica: não há config de ruff no projeto e os testes cobrem só
+# benchmarks/. `make test-python` roda pytest --cov com o fail_under=80 do
+# pyproject; o kata também lê a linha TOTAL e aplica o gate abaixo.
+verify:
+  profile: declared
+  lint: make test-shell
+  test: make test-bats
+  coverage: make test-python
+  gate: 80

@@ -51,9 +51,9 @@ _comfyui_ready() {
     if [[ -z "${COMFYUI_GPU_UUID:-}" ]]; then
         fail_loud "INSTALL_COMFYUI=true, mas COMFYUI_GPU_UUID está vazio. Defina a GPU em config.local.env (nvidia-smi -L)."
     fi
-    local image="${COMFYUI_IMAGE:-seiryu/comfyui:0.43.2-cu128-restore}"
+    local image="${COMFYUI_IMAGE:-seiryu/comfyui:0.47.0-cu128-restore}"
     if ! docker image inspect "$image" >/dev/null 2>&1; then
-        log_warn "ComfyUI pulado: a imagem '${image}' não existe localmente. Construa com: docker build --target comfyui-0.43 -t ${image} services/comfyui/"
+        log_warn "ComfyUI pulado: a imagem '${image}' não existe localmente. Construa com: docker build --target comfyui-0.47 -t ${image} services/comfyui/"
         return 1
     fi
     return 0

@@ -1,0 +1,146 @@
+schema_version: 1
+task: update-software-sweep
+status: approved
+domain: coding
+done: Pins do ComfyUI (Dockerfile/compose/config.env/install.sh) e das GitHub Actions
+  nas versões upstream estáveis; imagem 0.47.0 construída e smoke test de imports
+  ok; shellcheck + bats + pytest verdes; container awb-comfyui intocado em 0.43.2
+  durante a tarefa de pins; riscos remanescentes documentados. [A recriação do
+  container veio depois, como instrução separada — registrada em auth/pending.]
+kata_version: 0.18.0
+fit:
+  trivial: false
+  route: code-loop
+  reason: 'Escopo confirmado pelo usuário: atualizar pins do repo com validação; upgrades
+    arriscados (postgres major, torch cu130) exigem aprovação e ficaram de fora.'
+  answered: true
+  skipped: false
+think:
+  problem: 'Os pins de software do awb derivam do upstream: ComfyUI está em v0.43.2
+    (upstream v0.47.0) e as GitHub Actions em checkout@v5/setup-python@v6 (upstream
+    v7). Atualizar os pins com evidência upstream e validação local, sem alterar a
+    instalação em execução.'
+  assumptions:
+  - O build incremental do ComfyUI 0.47 sobre seiryu/comfyui:0.42.1-cu128-restore
+    compartilha as camadas de pesos/custom nodes (delta ~1GB).
+  - 'ComfyUI 0.47.0 mantém torch 2.7.1+cu128: requirements lista `torch` sem versão
+    e o pip não atualiza pacote já satisfeito sem --upgrade.'
+  - Os custom nodes pinados (DDColor, GFPGAN, inpaint) estão no HEAD upstream, então
+    o salto do ComfyUI é o único delta de código da stack.
+  - CI usa checkout/setup-python sem `pip-install` nem `pull_request_target`, então
+    as breaking changes das v7 não afetam estes workflows.
+  alternatives:
+  - 'alt A: pinar qdrant/chromadb em vez de `latest` — descartado: mudaria o contrato
+    de atualização contínua sem pedido do usuário.'
+  - 'alt B: postgres 16→19 — descartado: major exige migração de dados.'
+  - 'alt C: torch 2.7.1+cu128→2.9.1+cu130 — descartado nesta rodada: PENDING conhecido,
+    pode quebrar nodes compilados da base.'
+  - 'alt D: recriar o awb-comfyui com a imagem nova — descartado: usuário optou por
+    não interromper Kage/Fukugen.'
+  unknowns: |
+    RESOLVIDO:
+    1. Versões upstream de ComfyUI/Ollama/llama.cpp/whisper.cpp/OpenVINO/ONNX/Qdrant/Chroma/Postgres/actions → GitHub API, Docker Hub e PyPI.
+    2. Custom nodes vs HEAD upstream → os três commits pinados são o HEAD atual.
+    3. Delta de requirements 0.43.2→0.47.0 → comfy-kitchen 0.2.40→0.2.42, comfy-aimdo 0.6.0→0.6.2, av>=17.1, deps novas (blake3, simpleeval etc.); sem pin de torch.
+    4. Build viável → imagem base local presente, 76GB livres, tag v0.47.0 confirmada no remoto.
+    RESTANTE: se 0.47.0 sobe com os custom nodes — respondido pelo smoke test do build.
+  answered: true
+  skipped: false
+simplify:
+  minimum_code: true
+  no_single_use_abstractions: true
+  no_speculative_config: true
+  notes: '14 linhas trocadas, só strings/comentários: nenhuma abstração ou parâmetro
+    novo. A stage comfyui-0.43 foi renomeada para comfyui-0.47 para o nome não mentir;
+    os três pontos que a referenciam (Dockerfile, compose, install.sh) foram atualizados
+    juntos.'
+  answered: true
+  skipped: false
+intent:
+  code_does: Dockerfile/compose/config.env/install.sh constroem e apontam para ComfyUI
+    v0.47.0 sobre a base 0.42.1-cu128-restore; o CI usa actions/checkout@v7 e
+    actions/setup-python@v7.
+  check_expects: O build imprime comfyui_version 0.47.0/torch 2.7.1+cu128 e o quick
+    test carrega todos os custom nodes; nenhum teste local exercita as actions v7.
+  spec_says: 'Upstream em 2026-12-06: ComfyUI v0.47.0, actions/checkout v7.0.1 e
+    actions/setup-python v7.1.0; comentários e config atualizados para refletir os
+    pins. O usuário pediu a atualização.'
+  all_agree: true
+  conflict_resolution: ''
+  answered: true
+  skipped: false
+surgical:
+  files:
+  - path: services/comfyui/Dockerfile
+    necessary: true
+  - path: services/comfyui/docker-compose.yml
+    necessary: true
+  - path: config.env
+    necessary: true
+  - path: services/install.sh
+    necessary: true
+  - path: .github/workflows/ci.yml
+    necessary: true
+  - path: .kata/config.yaml
+    necessary: true
+  removed_imports_clean: true
+  answered: true
+  skipped: false
+verify:
+  ruff_clean: true
+  tests_pass: true
+  coverage_pct: 98.0
+  coverage_pass: true
+  success_criteria_met: true
+  attempts: 1
+  hand_back: false
+  gate_used: 80.0
+  commands:
+    lint: make test-shell
+    test: make test-bats
+    coverage: make test-python
+  command_argv:
+    lint:
+    - make
+    - test-shell
+    test:
+    - make
+    - test-bats
+    coverage:
+    - make
+    - test-python
+  started_at: '2026-12-06T04:07:38+00:00'
+  ran_at: '2026-12-06T04:08:01+00:00'
+  coverage_pattern_used: ^TOTAL[^\S\n]+(?:[^\n]*[ \t])?([+-]?\d+(?:\.\d+)?)%[ \t]*\r?$
+auth:
+  action_taken: true
+  authorized: true
+  action: |
+    Bump do ComfyUI v0.43.2→v0.47.0 em Dockerfile/compose/config.env/install.sh, build da imagem seiryu/comfyui:0.47.0-cu128-restore e smoke test; bump de actions/checkout v5→v7 e setup-python v6→v7; criação de .kata/config.yaml com os gates do CI (autorizada em pergunta separada). Numa instrução posterior, o awb-comfyui foi recriado com a imagem 0.47.0 via ./install.sh --only services, e o config.local.env (gitignored) foi apontado para a tag nova; o mesmo comando recreou o awb-open-webui, que voltou saudável (HTTP 200).
+  quote: 'ComfyUI 0.47 + CI, sem recriar (Recomendado); depois: recrie o awb-comfyui'
+pending:
+  action: |
+    - torch 2.7.1+cu128 → 2.9.1+cu130: PENDING conhecido (índice PyTorch lento no build e risco de ABI nos custom nodes compilados da base); não tentado.
+    - Postgres 16→19: major exige pg_upgrade/dump-restore; `16-alpine` continua recebendo minors (16.16 no upstream).
+    - qdrant/qdrant e chromadb/chroma seguem em `latest` por decisão de contrato; pinar seria mudança à parte.
+  documented: true
+twins:
+  searched: false
+  pattern: ''
+  result: 'Não aplicável: a tarefa atualiza versões, não corrige um defeito.'
+  defect_fixed: false
+  matches_count: 0
+  files_count: 0
+  fix_applied: false
+preflight:
+  skills_missing: []
+artifact:
+  intent_owed: true
+  intent_present: true
+  auth_owed: true
+  auth_present: true
+  pending_owed: true
+  pending_present: true
+  twins_owed: false
+  twins_present: false
+base_commit: 3ec4d1be3878071d45335e50952a5eb5a7388866

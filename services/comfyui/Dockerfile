@@ -141,16 +141,16 @@ RUN /opt/environments/python/comfyui/bin/python -c \
     test -s /opt/ComfyUI/models/face_detection/parsing_bisenet.pth && \
     test -s /opt/ComfyUI/models/inpaint/big-lama.pt
 
-# ── Atualização do ComfyUI: 0.42.1 → 0.43.2 ─────────────────────────────────
+# ── Atualização do ComfyUI: 0.42.1 → 0.47.0 ─────────────────────────────────
 # Stage incremental sobre a imagem de restauração (0.42.1-cu128-restore):
 # troca só o código do ComfyUI e as dependências Python; os pesos em
 # /opt/ComfyUI/models e os custom_nodes ficam intactos. O requirements não
 # pina torch, então o 2.7.1+cu128 da base é mantido (Blackwell/sm_120).
 # Build:
-#   docker build --target comfyui-0.43 -t seiryu/comfyui:0.43.2-cu128-restore services/comfyui/
+#   docker build --target comfyui-0.47 -t seiryu/comfyui:0.47.0-cu128-restore services/comfyui/
 # Rollback: apontar o compose de volta para seiryu/comfyui:0.42.1-cu128-restore.
-FROM seiryu/comfyui:0.42.1-cu128-restore AS comfyui-0.43
-ARG COMFYUI_REF=v0.43.2
+FROM seiryu/comfyui:0.42.1-cu128-restore AS comfyui-0.47
+ARG COMFYUI_REF=v0.47.0
 RUN cd /opt/ComfyUI && \
     git fetch --depth 1 origin "refs/tags/${COMFYUI_REF}" && \
     git checkout -q FETCH_HEAD && \
