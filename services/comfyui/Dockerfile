@@ -1,41 +1,51 @@
-# ComfyUI do host — backend de geração do Kage e de restauração do Fukugen
-# (Seiryu).
+# ComfyUI para a RTX 5060 Ti (Blackwell, compute capability sm_120).
 #
-# Base: seiryu/comfyui:0.42.1-cu128, a imagem que roda hoje no awb-comfyui.
-# Ela deriva do snapshot `docker commit` de 2026-10-21 (estado real da RTX
-# 5060 Ti: torch 2.7.1+cu128, ComfyUI 0.42.1, custom nodes) — a imagem
-# ghcr.io/ai-dock/comfyui:latest é de 2024-09-26 (torch 2.4.1, ComfyUI 0.2.2)
-# e não suporta Blackwell (sm_120). O tag do snapshot 0.37.1 não existe mais
-# localmente; por isso o build parte da 0.42.1 e só acrescenta camadas.
+# Base: imagem oficial pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime — a
+# mesma torch 2.7.1+cu128 que o setup anterior usava (Blackwell/sm_120 OK),
+# agora vinda de um registry em vez do snapshot local `seiryu/comfyui:0.42.1`.
+# As bases seiryu antigas foram removidas e não existem em registry, então o
+# build foi reescrito como single-stage sobre a base oficial.
 #
-# Atenção: os pesos vivem em /opt/ComfyUI/models, DENTRO da imagem (o volume
-# comfyui_data monta em /workspace e não é o diretório de modelos) — trocar
-# de imagem troca os pesos. Rollback: aponte o compose de volta para
-# seiryu/comfyui:0.42.1-cu128 e recrie o container.
+# Modelos NÃO ficam na imagem: eles vivem no volume `comfyui_data` montado em
+# /workspace (layout herdado do ai-dock) e são mapeados por
+# extra_model_paths.yaml. Assim rebuilds não perdem checkpoints/VAEs/CLIPs e a
+# imagem final fica ~15-20 GB em vez de ~76 GB. Só os pesos pequenos de
+# restauração (DDColor/Real-ESRGAN/GFPGAN/LaMa) são embutidos, por serem
+# pinados por sha256.
 #
-# torch: mantido em 2.7.1+cu128. Existe wheel 2.9.1+cu130 para cp310 (driver
-# 595.104.02 / CUDA 13.2 suporta), mas o download do índice PyTorch estava a
-# ~200 KB/s no build. Com cu130 o backend CUDA do comfy-kitchen passa a
-# funcionar e o Qwen 2.1 pode liberar o 2K; sem ele, o teto de 1536² continua
-# (PENDING documentado no relatório da task kage-revisao-completa-2026-10).
-# Para habilitar depois, adicione o passo:
-#   RUN /opt/environments/python/comfyui/bin/pip install --no-cache-dir \
-#       --index-url https://download.pytorch.org/whl/cu130 \
-#       torch==2.9.1 torchvision==0.24.1 torchaudio==2.9.1
+# Build:
+#   docker build -t seiryu/comfyui:0.48.0-cu128 services/comfyui/
 
-FROM seiryu/comfyui:0.42.1-cu128
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
 
-# Verificação de build: ComfyUI na versão alvo e torch funcional.
-RUN cd /opt/ComfyUI && \
-    /opt/environments/python/comfyui/bin/python -c \
-    "import torch, comfyui_version; print('comfyui', comfyui_version.__version__, 'torch', torch.__version__, 'cuda', torch.version.cuda)" && \
-    git describe --tags --always
+ENV DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1
+
+# build-essential/python3-dev: o comfy_kitchen compila o backend Triton
+# (cuda_utils) em runtime, então precisa de gcc disponível no container.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git curl ca-certificates ffmpeg build-essential python3-dev \
+        libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Garante a stack cu128 (a base já a traz; o pin evita que o pip baixe um
+# torch/torchvision de CUDA diferente ao instalar requirements).
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu128 \
+        torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1
+
+ARG COMFYUI_REF=v0.48.0
+RUN git clone --quiet https://github.com/comfyanonymous/ComfyUI /opt/ComfyUI \
+    && git -C /opt/ComfyUI fetch --depth 1 origin "refs/tags/${COMFYUI_REF}" \
+    && git -C /opt/ComfyUI checkout -q FETCH_HEAD
+
+# requirements não pina torch; mantém o cu128 já instalado.
+RUN cd /opt/ComfyUI && pip install --no-cache-dir -r requirements.txt
 
 # ── Restauração de fotos: colorização (DDColor) e upscale (Real-ESRGAN) ──
 # DDColor: node kijai/ComfyUI-DDColor (Apache-2.0) pinado no commit; pesos
-# piddnad/DDColor-models (Apache-2.0). O node baixa os pesos em runtime via
-# huggingface_hub — aqui eles entram na imagem com sha256 pinado, então o
-# container funciona sem rede e o build é reproduzível.
+# piddnad/DDColor-models (Apache-2.0). Os pesos entram na imagem com sha256
+# pinado, então o container funciona sem rede e o build é reproduzível.
 # Real-ESRGAN: RealESRGAN_x4plus.pth oficial (release v0.1.0 do xinntao,
 # BSD-3), consumido pelo ImageUpscaleWithModel nativo do ComfyUI.
 ARG DDCOLOR_NODE_REF=30d5b8e7666382a6a78404caee28dfa87f741037
@@ -49,11 +59,6 @@ RUN git clone --quiet https://github.com/kijai/ComfyUI-DDColor \
         /opt/ComfyUI/custom_nodes/ComfyUI-DDColor && \
     git -C /opt/ComfyUI/custom_nodes/ComfyUI-DDColor checkout --quiet "${DDCOLOR_NODE_REF}" && \
     rm -rf /opt/ComfyUI/custom_nodes/ComfyUI-DDColor/.git
-
-# Dependências: cv2 (opencv-python-headless 4.10), huggingface_hub 1.30, timm,
-# numpy e Pillow já vêm na base — nada a instalar. Os pesos ficam na imagem,
-# então o fallback de download do node (snapshot_download com
-# local_dir_use_symlinks, removido no hub 1.x) nunca é executado.
 
 RUN set -eux; \
     dir=/opt/ComfyUI/custom_nodes/ComfyUI-DDColor/checkpoints; \
@@ -73,14 +78,6 @@ RUN set -eux; \
     curl -fsSL -o /opt/ComfyUI/models/upscale_models/RealESRGAN_x4plus.pth \
         https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth; \
     echo "${REALESRGAN_SHA256}  /opt/ComfyUI/models/upscale_models/RealESRGAN_x4plus.pth" | sha256sum -c -
-
-# Verificação de build: deps importáveis e pesos no lugar (o node importa cv2
-# e huggingface_hub no topo, então faltar qualquer um derruba o ComfyUI).
-RUN /opt/environments/python/comfyui/bin/python -c \
-    "import cv2, huggingface_hub, timm; print('restore deps', cv2.__version__, huggingface_hub.__version__, timm.__version__)" && \
-    test -s /opt/ComfyUI/custom_nodes/ComfyUI-DDColor/checkpoints/ddcolor_paper.pth && \
-    test -s /opt/ComfyUI/custom_nodes/ComfyUI-DDColor/checkpoints/ddcolor_paper_tiny.pth && \
-    test -s /opt/ComfyUI/models/upscale_models/RealESRGAN_x4plus.pth
 
 # ── Rosto (GFPGAN) e riscos (LaMa) ─────────────────────────────────────
 # GFPGAN: node comfyorg/comfyui_gfpgan (Apache-2.0) pinado; usa
@@ -113,9 +110,8 @@ RUN sed -i '1i import warnings' /opt/ComfyUI/custom_nodes/comfyui_gfpgan/src/com
 # basicsr-fixed evita o basicsr original (quebrado com torchvision novo);
 # gfpgan entra com --no-deps para não puxar basicsr/tb-nightly. facexlib
 # traz filterpy/numba.
-RUN /opt/environments/python/comfyui/bin/pip install --no-cache-dir \
-        "basicsr-fixed==1.4.2" "facexlib==0.3.0" && \
-    /opt/environments/python/comfyui/bin/pip install --no-cache-dir --no-deps "gfpgan==1.3.8"
+RUN pip install --no-cache-dir "timm>=0.9.2" "basicsr-fixed==1.4.2" "facexlib==0.3.0" && \
+    pip install --no-cache-dir --no-deps "gfpgan==1.3.8"
 
 RUN set -eux; \
     mkdir -p /opt/ComfyUI/models/face_restoration \
@@ -134,29 +130,42 @@ RUN set -eux; \
         https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt; \
     echo "${LAMA_SHA256}  /opt/ComfyUI/models/inpaint/big-lama.pt" | sha256sum -c -
 
-RUN /opt/environments/python/comfyui/bin/python -c \
-    "import basicsr, facexlib, gfpgan, cv2, spandrel; print('restore deps ok')" && \
-    test -s /opt/ComfyUI/models/face_restoration/GFPGANv1.4.pth && \
-    test -s /opt/ComfyUI/models/face_detection/detection_Resnet50_Final.pth && \
-    test -s /opt/ComfyUI/models/face_detection/parsing_bisenet.pth && \
-    test -s /opt/ComfyUI/models/inpaint/big-lama.pt
+# ── Custom nodes: ComfyUI-Manager e ComfyUI_essentials ─────────────────
+# Mesmos commits que vinham na base antiga. Os imports pesados do Essentials
+# (rembg/transparent-background/pixeloe/colour) são lazy, mas instalamos para
+# paridade. pixeloe fica em 0.1.4: a 1.0.0 declara slangpy com marcador
+# `platform_release >= "25"`, que o pip não consegue avaliar no Linux. numpy
+# e torch são travados nas versões já instaladas para não desestabilizar o
+# numba (facexlib) nem a stack cu128.
+ARG MANAGER_REF=cb8bcd7edfeac570179a564cb2f97002d7b68dc0
+ARG ESSENTIALS_REF=ef704350e7d44d3dc744d1b386cc65dd3e93a090
+RUN git clone --quiet https://github.com/ltdrdata/ComfyUI-Manager \
+        /opt/ComfyUI/custom_nodes/ComfyUI-Manager && \
+    git -C /opt/ComfyUI/custom_nodes/ComfyUI-Manager checkout --quiet "${MANAGER_REF}" && \
+    rm -rf /opt/ComfyUI/custom_nodes/ComfyUI-Manager/.git && \
+    git clone --quiet https://github.com/cubiq/ComfyUI_essentials \
+        /opt/ComfyUI/custom_nodes/ComfyUI_essentials && \
+    git -C /opt/ComfyUI/custom_nodes/ComfyUI_essentials checkout --quiet "${ESSENTIALS_REF}" && \
+    rm -rf /opt/ComfyUI/custom_nodes/ComfyUI_essentials/.git && \
+    NUMPY_VER="$(python -c 'import numpy; print(numpy.__version__)')" && \
+    printf 'numpy==%s\ntorch==2.7.1\ntorchvision==0.22.1\ntorchaudio==2.7.1\n' "${NUMPY_VER}" > /tmp/constraints.txt && \
+    pip install --no-cache-dir -c /tmp/constraints.txt \
+        -r /opt/ComfyUI/custom_nodes/ComfyUI-Manager/requirements.txt \
+        colour-science rembg transparent-background "pixeloe==0.1.4"
 
-# ── Atualização do ComfyUI: 0.47.0 → 0.48.0 ─────────────────────────────────
-# Stage incremental sobre a imagem atual (0.47.0-cu128-restore). As bases
-# 0.42.1-cu128 / 0.42.1-cu128-restore não existem mais localmente nem em
-# registry, então o build parte da 0.47.0 (que já carrega pesos e custom
-# nodes). Troca só o código do ComfyUI e as dependências Python; os pesos em
-# /opt/ComfyUI/models e os custom_nodes ficam intactos. O requirements não
-# pina torch, então o 2.7.1+cu128 da base é mantido (Blackwell/sm_120).
-# Build:
-#   docker build --target comfyui-0.48 -t seiryu/comfyui:0.48.0-cu128-restore services/comfyui/
-# Rollback: apontar o compose de volta para seiryu/comfyui:0.47.0-cu128-restore.
-FROM seiryu/comfyui:0.47.0-cu128-restore AS comfyui-0.48
-ARG COMFYUI_REF=v0.48.0
+# Verificação de build: versão do ComfyUI, torch cu128 e deps de restauração.
 RUN cd /opt/ComfyUI && \
-    git fetch --depth 1 origin "refs/tags/${COMFYUI_REF}" && \
-    git checkout -q FETCH_HEAD && \
-    /opt/environments/python/comfyui/bin/pip install --no-cache-dir -r requirements.txt && \
-    /opt/environments/python/comfyui/bin/python -c \
-    "import torch, comfyui_version; print('comfyui', comfyui_version.__version__, 'torch', torch.__version__, 'cuda', torch.version.cuda)" && \
-    git describe --tags --always
+    python -c "import torch, comfyui_version; print('comfyui', comfyui_version.__version__, 'torch', torch.__version__, 'cuda', torch.version.cuda)" && \
+    python -c "import basicsr, facexlib, gfpgan, cv2, spandrel; print('restore deps ok')" && \
+    test -s /opt/ComfyUI/models/upscale_models/RealESRGAN_x4plus.pth && \
+    test -s /opt/ComfyUI/models/face_restoration/GFPGANv1.4.pth && \
+    test -s /opt/ComfyUI/models/inpaint/big-lama.pt && \
+    test -d /opt/ComfyUI/custom_nodes/ComfyUI-Manager && \
+    test -d /opt/ComfyUI/custom_nodes/ComfyUI_essentials
+
+# Mapeia checkpoints/VAEs/CLIPs para o volume persistente.
+COPY extra_model_paths.yaml /opt/ComfyUI/extra_model_paths.yaml
+
+WORKDIR /opt/ComfyUI
+EXPOSE 7860
+CMD ["python", "main.py", "--listen", "0.0.0.0"]

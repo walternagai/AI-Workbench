@@ -9,26 +9,23 @@
 # do nginx do hub. Containers locais ainda alcançam a porta (risco residual).
 services:
   comfyui:
-    # Imagem construída em camadas: base 0.47.0 (torch 2.7.1+cu128) com as
-    # camadas de restauração (DDColor/Real-ESRGAN/GFPGAN/LaMa) e, por cima, o
-    # código do ComfyUI 0.48.0 — os pesos e custom nodes são preservados.
+    # Single-stage sobre a base oficial pytorch/pytorch:2.7.1-cuda12.8-cudnn9
+    # (torch cu128, Blackwell/sm_120) com o ComfyUI 0.48.0 + nós de restauração
+    # (DDColor/Real-ESRGAN/GFPGAN/LaMa). Os checkpoints/VAEs/CLIPs vivem no
+    # volume `comfyui_data` (/workspace) e são mapeados por
+    # extra_model_paths.yaml — rebuilds não perdem modelos.
     # Reconstruir com:
-    #   docker build --target comfyui-0.48 -t seiryu/comfyui:0.48.0-cu128-restore services/comfyui/
-    # Rollback: apontar para seiryu/comfyui:0.47.0-cu128-restore e recriar.
-    image: ${COMFYUI_IMAGE:-seiryu/comfyui:0.48.0-cu128-restore}
+    #   docker build -t seiryu/comfyui:0.48.0-cu128 services/comfyui/
+    image: ${COMFYUI_IMAGE:-seiryu/comfyui:0.48.0-cu128}
     container_name: awb-comfyui
     restart: unless-stopped
+    # Escuta em 0.0.0.0 dentro do container para o port mapping funcionar; a
+    # restrição de rede é o bind de ports no gateway docker0 (172.17.0.1).
+    command: ["python", "main.py", "--listen", "0.0.0.0", "--port", "7860"]
     ports:
       - "172.17.0.1:${COMFYUI_PORT:-7860}:7860"
     environment:
       - NVIDIA_VISIBLE_DEVICES=${COMFYUI_GPU_UUID:?defina COMFYUI_GPU_UUID em config.local.env}
-      - COMFYUI_PORT=7860
-      # Dentro do container precisa escutar em 0.0.0.0 para o port mapping
-      # funcionar. A restrição de rede é o bind de ports acima.
-      - CLI_ARGS=--listen 0.0.0.0
-      # Auth desabilitada: o acesso é via hub do seiryu (auth_request do
-      # nginx), que já exige sessão válida antes de chegar ao proxy.
-      - WEB_ENABLE_AUTH=false
     volumes:
       - comfyui_data:/workspace
     extra_hosts:

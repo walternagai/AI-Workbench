@@ -1,0 +1,14 @@
+# services/comfyui/extra_model_paths.yaml
+# Mapeia os tipos de modelo do ComfyUI para o layout do volume persistente
+# `comfyui_data` montado em /workspace (herdado do ai-dock:
+# /workspace/storage/stable_diffusion/models). Assim a imagem nova não
+# embute os checkpoints/VAEs/CLIPs — eles vivem no volume e sobrevivem a
+# rebuilds.
+awb:
+    base_path: /workspace/storage/stable_diffusion/models
+    checkpoints: ckpt
+    clip: clip
+    unet: unet
+    diffusion_models: unet
+    vae: vae
+    loras: lora
