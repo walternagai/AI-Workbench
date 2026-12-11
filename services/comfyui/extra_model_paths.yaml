@@ -12,3 +12,4 @@ awb:
     diffusion_models: unet
     vae: vae
     loras: lora
+    controlnet: controlnet
