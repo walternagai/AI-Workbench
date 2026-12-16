@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "commit": "92f82097ffb1757dc14e9330dcc8f074925e6076",
+  "profile": {
+    "profile": "M",
+    "prod_loc": 3785,
+    "prod_files": 51,
+    "test_files": 26,
+    "stacks": [
+      "python"
+    ],
+    "verification": "full",
+    "gate": 80.0,
+    "commands_declared": true
+  }
+}

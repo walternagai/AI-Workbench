@@ -1,0 +1,223 @@
+schema_version: 1
+task: loyal-6gb-model
+status: approved
+domain: devops
+done: loyal-6gb.gguf (6.163.839.520 bytes, sha256 fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079)
+  baixado em ~/ai/models/gguf/; llama.cpp do commit base 1f1e6cb + runtime/llama-cpp-explicit-post.patch
+  compilado com CUDA (sm_89) em ~/ai/src/llama.cpp-loyal; llama-server-loyal.service
+  ativo na porta 8084 (alias loyal, GPU 0), /health 200, /v1/models com loyal e uma
+  resposta de chat válida; rota nginx /loyal/api/llama/ + /loyal/healthz e reconhecimento
+  pelo hub (Kaji/Tameshi/vram_helper) para uso pelos demais apps.
+kata_version: 0.21.0
+fit:
+  trivial: false
+  trivial_kind: ''
+  route: code-loop
+  reason: Tarefa de infraestrutura reversível (download verificado de GGUF 6,16 GB,
+    build próprio do llama.cpp em commit base + patch explicit-post, serviço systemd
+    na GPU 0 compartilhada, rotas nginx e registro nos apps do hub); multifase e com
+    verificação por observação, não é trivial.
+  answered: true
+  skipped: false
+  project:
+    profile: M
+    prod_loc: 3785
+    prod_files: 51
+    test_files: 26
+    stacks:
+    - python
+    - bash
+    verification: full
+    gate: 80.0
+    commands_declared: true
+  change:
+    files: 0
+    lines: 0
+    modules: null
+    risk_flags: []
+    risk_waived: []
+    band: T
+    lines_metric: numstat
+  task_profile:
+    kind: infra
+    domain: devops
+    novelty: high
+    coupling: service
+    criticality: normal
+  quality_bar: observational
+  acceptance_signal: observation
+  confidence: high
+  verification_depth: full
+  phase_set:
+  - fit
+  - think
+  - simplify
+  - intent
+  - surgical
+  - verify
+  - twins
+  - artifact
+  - report
+  cycle: full
+  recommended_cycle: agile
+  recommended_reason: diff T, mas o gate trivial foi recusado
+  route_policy_version: '1'
+think:
+  problem: O workstation não tem o modelo LoyalAI/loyal-6gb (GGUF de 6,16 GB, 27B
+    ternário qwen35, contexto 262K, tool use) instalado nem servido, então os demais
+    apps locais não conseguem usá-lo. O build atual do llama.cpp em ~/ai/src/llama.cpp
+    (5c28615b) é posterior ao commit base exigido (1f1e6cb) mas não contém o patch
+    runtime/llama-cpp-explicit-post.patch (sign_mode explicit-post + kernels CUDA
+    TQ1_0), então o GGUF não carrega nele. A GPU 0 (RTX 4070 Ti SUPER, 16 GB, sm_89)
+    está ocupada pelo llama-server-bonsai (12,5 GB), e o modelo só cabe nela depois
+    de parar o Bonsai (mesmo padrão de troca da GPU 0 do Tameshi/vram_helper).
+  assumptions:
+  - O GGUF vai para ~/ai/models/gguf/loyal-6gb.gguf (diretório do AI-Workbench, escaneado
+    pelo catálogo Sugata do hub) e é baixado pelo fluxo oficial awb model install
+    custom (hf CLI).
+  - O build do llama.cpp fica em ~/ai/src/llama.cpp-loyal (worktree do repo em 1f1e6cb
+    + patch, CUDA sm_89), sem tocar em ~/ai/src/llama.cpp, usado pelo llama-server
+    genérico e pelo Inkling.
+  - O serviço é a unit de usuário llama-server-loyal.service, porta 0.0.0.0:8084 (alcançável
+    por containers via host.docker.internal), alias loyal, GPU 0 via CUDA_VISIBLE_DEVICES=0,
+    contexto 131072 com KV q8_0 (cabe em ~12,2 GB de VRAM na GPU 0; 262K não cabe com
+    os 16 GB) e parâmetros recomendados do model card.
+  - O Bonsai é parado pelo helper de VRAM do hub para liberar a GPU 0 antes de subir
+    o Loyal; os dois não cabem juntos.
+  - 'Para uso pelos demais apps: rota nginx /loyal/api/llama/ e /loyal/healthz, vram_helper
+    reconhece a unit loyal, Tameshi e Kaji listam/trocam o 4º modelo e o Chat/Kaji descobrem
+    o servidor 8084 para roteamento por modelo.'
+  alternatives:
+  - 'Usar o llama.cpp atual (~/ai/src/llama.cpp, 5c28615b) sem o patch: descartado
+    — falta suporte a explicit-post e o GGUF falharia no carregamento.'
+  - 'Substituir o Bonsai na porta 8081/unit llama-server-bonsai.service: descartado
+    — quebraria Tameshi/Bonsai Lab e a nomenclatura dos apps; seguir o padrão do Qwen3.8
+    (unit e porta próprias).'
+  - 'Rodar na GPU 1 (RTX 5060 Ti, Blackwell): descartado — o nvcc 12.0 do host não
+    compila sm_120 e a GPU 1 está ocupada por ComfyUI/Bonsai Image.'
+  - 'Usar Ollama: descartado — a arquitetura qwen35 com pesos TQ1_0 e rotação Hadamard
+    exige o llama.cpp patchado.'
+  - 'Adicionar o modelo ao catálogo curado do AI-Workbench (models/install.sh): descartado
+    nesta task — o catálogo não tem mecanismo de patch por modelo e o pedido é carregar/usar
+    o modelo neste workstation, não publicar entry genérica.'
+  unknowns: 'RESOLVIDO por observação: (1) o build patchado (1f1e6cb + patch, CUDA
+    sm_89) carrega o GGUF em ~2-4s; -c 131072 com KV q8_0 usa ~12,2 GB na GPU 0 (RTX
+    4070 Ti SUPER) com ~3,7 GB livres; -c 262144 não caberia. (2) --jinja, --reasoning-format
+    deepseek, --presence-penalty, -fa/-ctk/-ctv existem no binário; /health 200, /props
+    n_ctx=131072, /v1/models devolve id loyal (27B, 262144 n_ctx_train, 6.152.718.336
+    bytes). (3) chat completion e tool call (get_weather) válidos; decode ~44 tok/s
+    em 80 tokens com thinking default. (4) o helper de VRAM reiniciado lista loyal
+    no /status e para/sobe a unit (stop/start OK). (5) gate do Seiryu (kata --check-only)
+    passou com 92,0%; o gate do AI-Workbench (kata --verify-task) passou com 98,0%.'
+  answered: true
+  skipped: false
+simplify:
+  minimum_code: true
+  no_single_use_abstractions: true
+  no_speculative_config: true
+  notes: 'Sem código novo no AI-Workbench: o download usa o fluxo existente (awb model
+    install custom -> hf CLI) com verificação sha256; runtime é um worktree do llama.cpp
+    em 1f1e6cb + patch oficial em ~/ai/src/llama.cpp-loyal; serviço é uma unit systemd
+    mínima com as flags recomendadas do model card. No hub Seiryu a integração segue
+    o padrão do Qwen3.8 (mesmas rotas nginx, allowlist do vram_helper, URLs do Tameshi
+    no Kaji/Chat), sem nova abstração; Tameshi ganha o 4º modelo com guarda de visão
+    (Loyal não tem mmproj). O patch antigo de download parcial .incomplete foi limpo.'
+  answered: true
+  skipped: false
+intent:
+  code_does: AI-Workbench gerencia ~/ai/models/gguf via awb model install e mantém
+    o llama.cpp upstream sem patch em ~/ai/src/llama.cpp (serviço padrão 8080/inativo
+    e Inkling). O hub Seiryu conhecia 3 modelos llama-server na GPU 0 (Bonsai 8081,
+    Inkling 8082, Qwen3.8 8083), com vram_helper/nginx/Tameshi/Kaji; o Chat só consultava
+    o 8081.
+  check_expects: O gate do AI-Workbench (make test) continua verde sem mudanças no
+    repositório; o gate do Seiryu (py_compile/ruff, guards, Playwright do eiga, healthz,
+    coverage >= 90) cobre vram_helper, Kaji e Tameshi — novos testes cobrem a unit/rota
+    loyal, a descoberta no Tameshi/Kaji e o roteamento do Chat para 8084.
+  spec_says: O model card do LoyalAI/loyal-6gb exige o llama.cpp no commit base 1f1e6cb
+    + runtime/llama-cpp-explicit-post.patch (kernels CUDA TQ1_0 e sign_mode explicit-post),
+    GGUF de 6.163.839.520 bytes com sha256 fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079,
+    alias loyal, flags --jinja --reasoning-format deepseek --temp 1.0 --top-p 0.95
+    --top-k 20 --min-p 0 --presence-penalty 1.5; recomenda --ctx-size 262144, reduzindo
+    se o KV cache não couber (na GPU 0 de 16 GB, -c 131072 com KV q8_0 cabe em ~12,2
+    GB de VRAM usada).
+  all_agree: true
+  conflict_resolution: ''
+  answered: true
+  skipped: false
+surgical:
+  files:
+  - path: .kata/loyal-6gb-model.yaml
+    necessary: true
+  - path: .kata/profile.json
+    necessary: true
+  removed_imports_clean: true
+  answered: true
+  skipped: false
+verify:
+  ruff_clean: true
+  tests_pass: true
+  coverage_pct: 98.0
+  coverage_pass: true
+  success_criteria_met: true
+  attempts: 0
+  hand_back: false
+  gate_used: 80.0
+  commands:
+    lint: make test-shell
+    test: make test-bats
+    coverage: make test-python
+  command_argv:
+    lint:
+    - make
+    - test-shell
+    test:
+    - make
+    - test-bats
+    coverage:
+    - make
+    - test-python
+  started_at: '2026-12-16T18:38:54+00:00'
+  ran_at: '2026-12-16T18:39:24+00:00'
+  coverage_pattern_used: ^TOTAL[^\S\n]+(?:[^\n]*[ \t])?([+-]?\d+(?:\.\d+)?)%[ \t]*\r?$
+auth:
+  action_taken: true
+  authorized: true
+  action: 'Baixado LoyalAI/loyal-6gb (GGUF 6.163.839.520 bytes, sha256 verificado) para
+    ~/ai/models/gguf/loyal-6gb.gguf; criado worktree ~/ai/src/llama.cpp-loyal no commit
+    1f1e6cb com runtime/llama-cpp-explicit-post.patch e build CUDA sm_89; instalada
+    e iniciada a unit llama-server-loyal.service (porta 8084, alias loyal, GPU 0, -c
+    131072, KV q8_0); Bonsai parado via helper de VRAM para liberar a GPU 0; vram_helper
+    reiniciado com a 4ª unit; seiryu recriado com /loyal/api/llama/ e /loyal/healthz
+    (/vram/ 70s); Kaji e Chat reconstruídos e Tameshi/Kaji atualizados para o 4º modelo;
+    Open WebUI reiniciado com endpoint OpenAI-compatible local em http://host.docker.internal:8084/v1
+    (config persistida no webui.db, backup em /tmp/opencode/webui.db.bak).'
+  quote: "Carregue o modelo do HF: 'https://huggingface.co/LoyalAI/loyal-6gb' para ser usado nos demais apps neste workstation."
+pending:
+  action: 'Boot: llama-server-bonsai.service segue enabled e llama-server-loyal.service
+    disabled (padrão dos modelos do Tameshi); após reboot o Bonsai volta por padrão.
+    Para persistir o Loyal entre reboots, trocar o enable com systemctl --user disable
+    llama-server-bonsai.service && systemctl --user enable llama-server-loyal.service
+    (ou ativar pelo Tameshi/Kaji). As alterações no repo Seiryu ficaram na árvore de
+    trabalho, sem commit.'
+  documented: true
+twins:
+  searched: false
+  pattern: ''
+  result: 'Não aplicável: instalação e integração de modelo novo, não correção de defeito.'
+  defect_fixed: false
+  matches_count: 0
+  files_count: 0
+  fix_applied: false
+preflight:
+  skills_missing: []
+artifact:
+  intent_owed: true
+  intent_present: true
+  auth_owed: true
+  auth_present: true
+  pending_owed: true
+  pending_present: true
+  twins_owed: false
+  twins_present: true
+base_commit: 92f82097ffb1757dc14e9330dcc8f074925e6076
