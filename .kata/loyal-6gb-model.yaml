@@ -80,13 +80,13 @@ think:
     genérico e pelo Inkling.
   - O serviço é a unit de usuário llama-server-loyal.service, porta 0.0.0.0:8084 (alcançável
     por containers via host.docker.internal), alias loyal, GPU 0 via CUDA_VISIBLE_DEVICES=0,
-    contexto 131072 com KV q8_0 (cabe em ~12,2 GB de VRAM na GPU 0; 262K não cabe com
-    os 16 GB) e parâmetros recomendados do model card.
+    contexto 131072 com KV q8_0 (cabe em ~12,2 GB de VRAM na GPU 0; 262K não cabe
+    com os 16 GB) e parâmetros recomendados do model card.
   - O Bonsai é parado pelo helper de VRAM do hub para liberar a GPU 0 antes de subir
     o Loyal; os dois não cabem juntos.
   - 'Para uso pelos demais apps: rota nginx /loyal/api/llama/ e /loyal/healthz, vram_helper
-    reconhece a unit loyal, Tameshi e Kaji listam/trocam o 4º modelo e o Chat/Kaji descobrem
-    o servidor 8084 para roteamento por modelo.'
+    reconhece a unit loyal, Tameshi e Kaji listam/trocam o 4º modelo e o Chat/Kaji
+    descobrem o servidor 8084 para roteamento por modelo.'
   alternatives:
   - 'Usar o llama.cpp atual (~/ai/src/llama.cpp, 5c28615b) sem o patch: descartado
     — falta suporte a explicit-post e o GGUF falharia no carregamento.'
@@ -183,28 +183,31 @@ verify:
 auth:
   action_taken: true
   authorized: true
-  action: 'Baixado LoyalAI/loyal-6gb (GGUF 6.163.839.520 bytes, sha256 verificado) para
-    ~/ai/models/gguf/loyal-6gb.gguf; criado worktree ~/ai/src/llama.cpp-loyal no commit
-    1f1e6cb com runtime/llama-cpp-explicit-post.patch e build CUDA sm_89; instalada
-    e iniciada a unit llama-server-loyal.service (porta 8084, alias loyal, GPU 0, -c
-    131072, KV q8_0); Bonsai parado via helper de VRAM para liberar a GPU 0; vram_helper
-    reiniciado com a 4ª unit; seiryu recriado com /loyal/api/llama/ e /loyal/healthz
-    (/vram/ 70s); Kaji e Chat reconstruídos e Tameshi/Kaji atualizados para o 4º modelo;
-    Open WebUI reiniciado com endpoint OpenAI-compatible local em http://host.docker.internal:8084/v1
-    (config persistida no webui.db, backup em /tmp/opencode/webui.db.bak).'
-  quote: "Carregue o modelo do HF: 'https://huggingface.co/LoyalAI/loyal-6gb' para ser usado nos demais apps neste workstation."
+  action: Baixado LoyalAI/loyal-6gb (GGUF 6.163.839.520 bytes, sha256 verificado)
+    para ~/ai/models/gguf/loyal-6gb.gguf; criado worktree ~/ai/src/llama.cpp-loyal
+    no commit 1f1e6cb com runtime/llama-cpp-explicit-post.patch e build CUDA sm_89;
+    instalada e iniciada a unit llama-server-loyal.service (porta 8084, alias loyal,
+    GPU 0, -c 131072, KV q8_0); Bonsai parado via helper de VRAM para liberar a GPU
+    0; vram_helper reiniciado com a 4ª unit; seiryu recriado com /loyal/api/llama/
+    e /loyal/healthz (/vram/ 70s); Kaji e Chat reconstruídos e Tameshi/Kaji atualizados
+    para o 4º modelo; Open WebUI reiniciado com endpoint OpenAI-compatible local em
+    http://host.docker.internal:8084/v1 (config persistida no webui.db, backup em
+    /tmp/opencode/webui.db.bak).
+  quote: 'Carregue o modelo do HF: ''https://huggingface.co/LoyalAI/loyal-6gb'' para
+    ser usado nos demais apps neste workstation.'
 pending:
   action: 'Boot: llama-server-bonsai.service segue enabled e llama-server-loyal.service
     disabled (padrão dos modelos do Tameshi); após reboot o Bonsai volta por padrão.
     Para persistir o Loyal entre reboots, trocar o enable com systemctl --user disable
     llama-server-bonsai.service && systemctl --user enable llama-server-loyal.service
-    (ou ativar pelo Tameshi/Kaji). As alterações no repo Seiryu ficaram na árvore de
-    trabalho, sem commit.'
+    (ou ativar pelo Tameshi/Kaji). As alterações no repo Seiryu ficaram na árvore
+    de trabalho, sem commit.'
   documented: true
 twins:
   searched: false
   pattern: ''
-  result: 'Não aplicável: instalação e integração de modelo novo, não correção de defeito.'
+  result: 'Não aplicável: instalação e integração de modelo novo, não correção de
+    defeito.'
   defect_fixed: false
   matches_count: 0
   files_count: 0
@@ -221,3 +224,4 @@ artifact:
   twins_owed: false
   twins_present: true
 base_commit: 92f82097ffb1757dc14e9330dcc8f074925e6076
+approved_commit: b89660ddbddccdb40bd8281ef0390b96b8014103
