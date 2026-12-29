@@ -137,6 +137,14 @@ check_true() {
 echo -e "\n${C_BOLD}System${C_RESET}"
 check "Operating System" pass "${OS_NAME:-unknown}"
 check "Kernel" pass "$(uname -r)"
+# A WSL2 machine runs the framework fine but loses the iGPU/NPU (no
+# /dev/accel, no bare-metal PCI): degraded-but-usable, which is exactly
+# what "warn" exists for. Point the user at the native Linux install.
+if is_wsl; then
+    check "Environment" warn "running inside WSL2: iGPU/NPU are not usable here (CPU-only) - for full acceleration, run ./install.sh on the native Linux boot (see docs/windows.md)"
+else
+    check "Environment" pass "bare-metal Linux"
+fi
 check_cmd "Git" git
 check_cmd "Make" make
 check_cmd "CMake" cmake

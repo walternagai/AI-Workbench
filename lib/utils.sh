@@ -29,6 +29,17 @@ is_true() {
     [[ "$v" == "true" || "$v" == "1" || "$v" == "yes" ]]
 }
 
+# is_wsl — true when running inside the Windows Subsystem for Linux.
+# Under WSL the kernel string in /proc/version carries a "microsoft"
+# token ("*-microsoft-standard-WSL2"); bare-metal kernels never do.
+# The file is overridable (AWB_PROC_VERSION) so the bats tests stay
+# hermetic — the same trick AWB_OS_RELEASE uses in lib/validation.sh.
+is_wsl() {
+    local proc_version="${AWB_PROC_VERSION:-/proc/version}"
+    [[ -f "$proc_version" ]] || return 1
+    grep -qi microsoft "$proc_version" 2>/dev/null
+}
+
 # ensure_dir <path> — idempotent directory creation, fail-loud on error.
 ensure_dir() {
     mkdir -p "$1" || fail_loud "Could not create directory: $1"

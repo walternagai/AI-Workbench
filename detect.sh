@@ -64,6 +64,25 @@ detect_gpu() {
     export HAS_NVIDIA_GPU="false"
     export HAS_AMD_GPU="false"
 
+    # WSL2 has no bare-metal PCI or accel enumeration: lspci sees nothing
+    # of the host and /dev/accel never exists. The only GPU path WSL2
+    # routes through the host driver stack is CUDA (NVIDIA), detected the
+    # same way detect_cuda() does. Everything else (Intel Arc iGPU, NPU,
+    # AMD) stays "none" — GPU/NPU inference from WSL needs the native
+    # Linux install; doctor.sh prints a dedicated notice about it.
+    if is_wsl; then
+        if has_cmd nvidia-smi && nvidia-smi >/dev/null 2>&1; then
+            export GPU_VENDOR="NVIDIA"
+            export HAS_NVIDIA_GPU="true"
+            export GPU_MODEL
+            GPU_MODEL="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1)"
+            log_ok "WSL2: NVIDIA GPU usable through the host driver (CUDA-on-WSL)."
+        else
+            log_warn "WSL2 detected: iGPU/NPU are not visible inside the Windows Subsystem for Linux (CPU-only here). For iGPU/NPU acceleration, run the framework on the native Linux install (see docs/windows.md)."
+        fi
+        return 0
+    fi
+
     if ! has_cmd lspci; then
         log_warn "lspci not found; GPU detection will be limited. (apt install pciutils)"
         return 0
@@ -286,12 +305,17 @@ run_all_detections() {
 }
 
 # select PLATFORM_TARGET based on detected hardware priority:
-# discrete NVIDIA > discrete AMD > Intel (iGPU/Arc/NPU) > CPU-only fallback.
+# discrete NVIDIA > discrete AMD > NVIDIA via CUDA alone (CUDA-on-WSL, or
+# lspci-less hosts) > Intel (iGPU/Arc/NPU) > CPU-only fallback.
 resolve_platform_target() {
     if [[ "${HAS_NVIDIA_GPU}" == "true" ]]; then
         export PLATFORM_TARGET="nvidia"
     elif [[ "${HAS_AMD_GPU}" == "true" ]]; then
         export PLATFORM_TARGET="amd"
+    elif [[ "${HAS_CUDA:-false}" == "true" ]]; then
+        # nvidia-smi answering IS an NVIDIA platform even when PCI
+        # enumeration is unavailable (WSL2, hosts without lspci).
+        export PLATFORM_TARGET="nvidia"
     elif [[ "${GPU_VENDOR}" == "Intel" ]]; then
         export PLATFORM_TARGET="intel"
     else
