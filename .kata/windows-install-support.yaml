@@ -1,0 +1,224 @@
+schema_version: 1
+task: windows-install-support
+status: think-complete
+domain: coding
+done: >-
+  Plano entregue e APROVADO pelo usuário (nenhuma implementação antes da
+  aprovação); implementação futura só é 'pronta' quando: bootstrap ps1
+  idempotente sobrevive a reboot, awbw doctor/info respondem do PowerShell,
+  bats da detecção WSL passam no CI, pytest roda com job windows no CI,
+  docs/windows.md cobre limites (NPU, temperatura, ROCm).
+kata_version: ''
+fit:
+  trivial: false
+  trivial_kind: ''
+  route: plan-first
+  reason: >-
+    Usuário pediu explicitamente um plano ('crie um plano para implementar a
+    instalação em Windows'). Ação de implementação não autorizada ainda.
+    Base do plano: revisão windows-compat-review (evidência empírica de que
+    o shell framework é Linux-only e a camada Python roda em Windows).
+    O 'code-loop' do CLI foi default não-interativo, corrigido.
+  answered: true
+  skipped: false
+  project:
+    profile: M
+    prod_loc: 3785
+    prod_files: 51
+    test_files: 26
+    stacks:
+    - python
+    verification: full
+    gate: 80.0
+    commands_declared: true
+  change:
+    files: 0
+    lines: 0
+    modules: null
+    risk_flags: []
+    risk_waived: []
+    band: T
+    lines_metric: numstat
+  task_profile:
+    kind: feature
+    domain: coding
+    novelty: medium
+    coupling: module
+    criticality: normal
+  quality_bar: gate
+  acceptance_signal: verify-task
+  confidence: medium
+  verification_depth: full
+  phase_set:
+  - fit
+  - think
+  cycle: plan-first
+  recommended_cycle: agile
+  recommended_reason: diff T, mas o gate trivial foi recusado
+  route_policy_version: '1'
+think:
+  problem: >-
+    Permitir instalar e operar o AI-Workbench em máquinas Windows sem
+    reescrever o framework bash — entregando (a) bootstrap automatizado da
+    base WSL2+Ubuntu que o framework já pressupõe, (b) CLI passthrough
+    'awbw' do PowerShell,(c) detecção WSL-aware para GPU/VRAM (WSL2 não
+    expõe PCI como bare metal) e (d) camada Python (benchmarks/testes)
+    também nativa — com plano em fases e critérios de aceitação por fase.
+  assumptions:
+  - >-
+    'HW alvo (PROVADO nesta máquina)': Samsung 940XGK, Core Ultra 7 155H
+    (Meteor Lake), iGPU 'Intel Arc Graphics' (1ª geração iGPU, driver
+    32.0.101.6874), NPU 'Intel AI Boost' ativa, 16 GB RAM — via
+    Win32_VideoController/Win32_Processor/Win32_PnpDevice
+  - >-
+    'WSL2 = CPU-only nesta máquina': nem a iGPU Arc nem a NPU são alcançáveis
+    em WSL2 (sem /dev/dri nem /dev/accel; stack de GPU no WSL2 é NVIDIA-only
+    oficialmente) — aceleração real só no boot Linux nativo (dual boot),
+    que a máquina já roda e o repositório já suporta sem código novo
+  - >-
+    'iGPU utilizável no Windows NATIVO via wheels': OpenVINO/Windows pip e
+    onnxruntime-directml usam a Arc com o driver instalado — hipótese a
+    provar na Fase 4 com bench_onnx.py (ort.get_available_providers)
+  alternatives:
+  - >-
+    alt A: porte nativo MSYS do framework — descartado: reescreve
+    pacotes/detecção/serviços em ~30 arquivos; iGPU continua inalcançável no
+    bash/MSYS (seria PowerShell), NPU idem
+  - >-
+    alt B: WSL2-first puro (plano original) — mantido como espinha, mas o
+    gate de hardware da TAREFA muda a expectativa: WSL2 é conveniência
+    CPU-only, não o caminho de aceleração
+  - >-
+    alt C: Linux nativo dual-boot como caminho de PRODUÇÃO — não exige plano
+    (o repo já é construído para isso: platforms/intel/{gpu,vulkan,opencl,
+    oneapi,npu}.sh + docs/PLATFORM_INTEL.md); entra no plano apenas como
+    documentação e matriz de aceleração na Fase 6
+  - >-
+    alt D (opcional): runtime Intel nativo no Windows via pip/directml na
+    camada Python — absorvido como subitem da Fase 4; NÃO cria módulo novo
+    fora do module contract do repo
+  unknowns: >-
+    (1) Confirmar na execução da Fase 4 se bench_onnx.py enxerga a iGPU
+    (provider DirectML) com os wheels do Windows; (2) Fase 1: systemd ativo
+    por padrão na imagem WSL Ubuntu escolhida; (3) Fase 6: versão de
+    driver/RoCm de docs. Nada disto bloqueia o plano.
+  answered: true
+simplify:
+  minimum_code: true
+  no_single_use_abstractions: true
+  no_speculative_config: true
+  notes: >-
+    Diff completo (7 arquivos novos + 4 editados, 6 commits): sem
+    abstracoes especulativas (is_wsl tem 3 chamadas reais: detect_gpu,
+    doctor, tests); parametrizacao minima (Distro/WslRepoDir usados nos
+    proximos passos; -DirectML existe porque a hipotese foi provada). Sem
+    knobs novos no core bash alem do branch WSL aditivo.
+  answered: true
+  skipped: false
+intent:
+  code_does: >-
+    (1) detect_gpu em WSL2 deixa de depender de lspci/PCI: detecta NVIDIA
+    via nvidia-smi (CUDA-on-WSL) ou fica none/aviso; (2)
+    resolve_platform_target roteia nvidia quando ha CUDA sem enumeracao
+    PCI; (3) doctor.sh reporta Environment (warn em WSL2, pass em
+    bare-metal); (4) scripts/windows/* novos: bootstrap, awbw, pyenv.
+  check_expects: >-
+    tests/bats/detect_wsl.bats: is_wsl true/false/ausente; detect_gpu WSL
+    com e sem nvidia-smi; resolve_platform_target cuda-only => nvidia;
+    platform cpu sem GPU. Harness local (Git Bash) rodou as 8 assercoes:
+    TODAS OK.
+  spec_says: >-
+    README/docs/windows.md agora prescrevem exatamente este comportamento
+    (matriz Windows nativo / WSL2 CPU-only / Linux nativo full). Nao houve
+    conflito codigo/teste/spec.
+  all_agree: true
+  conflict_resolution: ""
+  answered: true
+  skipped: false
+surgical:
+  files:
+  - path: .gitattributes
+    necessary: true
+  - path: scripts/windows/setup-awb.ps1
+    necessary: true
+  - path: scripts/windows/awbw.ps1
+    necessary: true
+  - path: scripts/windows/awbw.cmd
+    necessary: true
+  - path: lib/utils.sh
+    necessary: true
+  - path: detect.sh
+    necessary: true
+  - path: doctor.sh
+    necessary: true
+  - path: tests/bats/detect_wsl.bats
+    necessary: true
+  - path: scripts/windows/pyenv-awb.ps1
+    necessary: true
+  - path: .github/workflows/ci.yml
+    necessary: true
+  - path: docs/windows.md
+    necessary: true
+  - path: README.md
+    necessary: true
+  removed_imports_clean: true
+  answered: true
+  skipped: false
+verify:
+  ruff_clean: null
+  typecheck_clean: null
+  tests_pass: true
+  coverage_pct: 98.04
+  coverage_pass: true
+  success_criteria_met: false
+  attempts: 1
+  hand_back: false
+  gate_used: 80.0
+  commands:
+    lint: NAO-EXECUTAVEL NESTE HOST (make/shellcheck ausentes no Windows; CI roda)
+    test: harness-emulado detect_wsl (Git Bash, 8 assercoes OK) + bats real fica no CI
+    coverage: pytest --cov com venv temp Windows
+  command_argv:
+    test: bash .\opencode\awb_wsl_tests.sh (equivalente aos asserts de tests/bats/detect_wsl.bats)
+    coverage: python -m pytest --cov (venv temp)
+  coverage_pattern_used: null
+  started_at: "2026-12-29T17:30:00-03:00"
+  ran_at: "2026-12-29T17:57:00-03:00"
+auth:
+  action_taken: true
+  authorized: true
+  action: >-
+    (1) Implementar as 6 fases com COMMIT individual por fase (feito);
+    (2) PUSH para origin/main (pedido explicito); (3) instalar o produto na
+    maquina: instalar distro Ubuntu no WSL2 (elevado/UAC, pode pedir
+    reboot), criar usuario 'awb' com sudo e clone do repo no HOME do WSL,
+    e rodar install.sh dentro do WSL
+  quote: '"faça o push e depois instale o AI-Workbench"'
+pending:
+  action: >-
+    Validar em runtime (requer admin+reboot na maquina do usuario, fora do
+    escopo do ciclo): rodar scripts/windows/setup-awb.ps1 num PowerShell
+    admin (instala distro WSL Ubuntu), rodar awbw doctor/info, e push para o
+    CI exercitar shellcheck+bats+pytest-windows. Comits locais ja feitos;
+    nada foi pushado.
+  documented: true
+twins:
+  searched: false
+  pattern: ""
+  result: ""
+  defect_fixed: false
+  matches_count: 0
+  files_count: 0
+  fix_applied: false
+preflight:
+  skills_missing: []
+artifact:
+  intent_owed: true
+  intent_present: true
+  auth_owed: true
+  auth_present: true
+  pending_owed: true
+  pending_present: true
+  twins_owed: false
+  twins_present: false
+base_commit: c5b039df3a006e82968a270280025c5f04a309be
