@@ -129,6 +129,25 @@ make install-runtimes
 > Mesa ANV. O caminho XPU/SYCL (vLLM/IPEX-LLM) não é instalado por padrão —
 > ver `docs/PRINCIPLES.md`.
 
+## Windows (WSL2)
+
+Em uma máquina Windows, o formato suportado é **WSL2 + Ubuntu** — o mesmo
+instalador Linux roda lá sem mudanças. Bootstrap idempotente e a CLI
+passthrough ficam em `scripts/windows/`:
+
+```powershell
+.\scripts\windows\setup-awb.ps1          # prepara WSL2 + clone no HOME do WSL
+.\scripts\windows\awbw.ps1 doctor        # CLI passthrough (mesmos comandos)
+.\scripts\windows\pyenv-awb.ps1 -DirectML # benchmarks Python nativos (com iGPU)
+```
+
+Limites que vêm do WSL2, não do repo: **iGPU e NPU não são alcançáveis**
+dentro do subsistema (CPU-only lá) — para aceleração Intel completa (Vulkan,
+OpenVINO, NPU), use a instalação em Linux nativo (dual boot), que as seções
+`platforms/intel/*` deste repositório já cobrem. A camada Python roda
+nativa no Windows (e no CI, job `windows-latest`). Detalhes e matriz de
+aceleração: `docs/windows.md`.
+
 ## Modelos
 
 ```bash
