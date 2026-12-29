@@ -1,0 +1,23 @@
+# .gitattributes — line-ending policy.
+#
+# The framework is bash and runs both on bare-metal Linux AND inside WSL2
+# from a Windows-hosted clone (see scripts/windows/). A Windows checkout
+# with core.autocrlf=true converts LF to CRLF in the working tree, and a
+# CRLF line ending in a .sh file makes bash die with '\r': command not
+# found. The list below pins LF in the working tree for everything bash and
+# git care about, so the same checkout serves both sides. Without this
+# file, every Windows clone silently ships broken shell scripts.
+
+* text=auto
+
+# Shell must stay LF everywhere (bash, bats, shellcheck).
+*.sh        text eol=lf
+scripts/awb text eol=lf
+Makefile    text eol=lf
+*.bats      text eol=lf
+
+# Windows launchers keep CRLF (cmd.exe and PowerShell both tolerate LF,
+# but native editors/Notepad expect CRLF).
+*.ps1       text eol=crlf
+*.cmd       text eol=crlf
+*.bat       text eol=crlf
