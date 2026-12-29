@@ -196,20 +196,33 @@ auth:
   quote: '"faça o push e depois instale o AI-Workbench"'
 pending:
   action: >-
-    Validar em runtime (requer admin+reboot na maquina do usuario, fora do
-    escopo do ciclo): rodar scripts/windows/setup-awb.ps1 num PowerShell
-    admin (instala distro WSL Ubuntu), rodar awbw doctor/info, e push para o
-    CI exercitar shellcheck+bats+pytest-windows. Comits locais ja feitos;
-    nada foi pushado.
+    INSTALACAO COMPLETA (fim do ciclo): Ubuntu-24.04 no WSL2, usuario awb
+    (senha temporaria 'workbench' — usuario deve trocar com 'passwd'),
+    wsl.conf default user + systemd, clone em /home/awb/work/AI-Workbench,
+    install.sh rodou: docker-ce+compose, venvs, llama.cpp (CPU/OpenBLAS,
+    build ~25min) + unit systemd ATIVA, Ollama (API 11434), whisper.cpp,
+    gemma-4-E2B-it-Q8_0 5GB + whisper base.en, relatorios. awbw info exit0
+    (Platform cpu; Vulkan llvmpipe), awbw doctor: 26 pass/3 warn/1 fail
+    (OpenCL sem plataforma — esperado CPU-only). llama-server ativo: API
+    :8080 resposta 503 'Loading model' no primeiro check (carregando 5GB
+    com RAM 7GB — levar minutos). Fix de defeitos pushados no caminho:
+    a5b6e9c (pkg-config), 7acdf56 (zstd), a664d2c (binding awbw). Restam
+    (opcionais): trocar senha awb; benchmarks nativos Windows/DirectML;
+    servicos Docker por config (tudo off por design); CI do push exercitar
+    bats/shellcheck/pytest-windows.
   documented: true
 twins:
-  searched: false
-  pattern: ""
-  result: ""
-  defect_fixed: false
-  matches_count: 0
-  files_count: 0
-  fix_applied: false
+  searched: true
+  pattern: "ValueFromRemainingArguments sem Position em param() (ligacao posicional engole o primeiro arg)"
+  result: >-
+    3 arquivos em scripts/windows/: apenas awbw.ps1 usa o padrao (corrigido com
+    Position=0); setup-awb.ps1 e pyenv-awb.ps1 nao usam splat de argv e a
+    ligacao posicional deles e intencional (Distro/$VenvDir primeiro).
+  searched_detail: grep 'ValueFromRemainingArguments' scripts/windows/*.ps1
+  defect_fixed: true
+  matches_count: 1
+  files_count: 1
+  fix_applied: true
 preflight:
   skills_missing: []
 artifact:
