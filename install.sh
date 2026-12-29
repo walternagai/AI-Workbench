@@ -125,7 +125,7 @@ section_system_update() {
     apt_update_once
     sudo apt-get install -y \
         build-essential cmake ninja-build git curl wget pciutils \
-        lm-sensors python3 python3-venv python3-pip pkg-config \
+        lm-sensors python3 python3-venv python3-pip pkg-config zstd \
         vulkan-tools clinfo ca-certificates gnupg \
         || fail_loud "Failed to install base build/detection tooling"
 
