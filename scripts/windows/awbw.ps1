@@ -14,7 +14,10 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(ValueFromRemainingArguments = $true)][string[]]$PassArgs = @(),
+    # Position = 0 is load-bearing: without it PowerShell binds the first
+    # positional argument to $Distro (next decl), so `awbw.ps1 doctor`
+    # searched for a distro named "doctor" (WSL_E_DISTRO_NOT_FOUND).
+    [Parameter(Position = 0, ValueFromRemainingArguments = $true)][string[]]$PassArgs = @(),
     [string]$Distro = "Ubuntu-24.04",
     [string]$WslRepoDir = "~/work/AI-Workbench"
 )
