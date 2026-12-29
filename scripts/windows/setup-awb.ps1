@@ -91,12 +91,27 @@ if (Test-Distro $Distro) {
 }
 
 # --- 4. Clone the repository INSIDE the WSL home ----------------------------
-# The clone source is this checkout's origin remote, so the WSL copy follows
-# the same upstream. .gitattributes (LF for shell files) makes the copy safe
-# even when the Windows side was checked out with CRLF.
-$target = "$WslRepoDir"
-if ($target -like "~*") { $target = $target -replace "~", "`$HOME" }
+# Clone as the distro's DEFAULT user: `~` must resolve to their home, never
+# to root's (a -u root clone would put the repo under /root/work while
+# awbw.ps1 runs without -u and would look at the wrong tree). The default
+# user only exists after OOBE; if it doesn't, guide the user and stop -
+# resuming later is the idempotent path.
+$defaultUser = (& wsl.exe -d $Distro -- id -un 2>$null)
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace("$defaultUser") -or "$defaultUser" -eq "root") {
+    Info "First-time setup of '$Distro' is not completed yet (no default user)."
+    Info "Run 'wsl -d $Distro' once to finish it (asks for a username/password), then run this script again."
+    exit 0
+}
+Ok "Default WSL user: $defaultUser"
 
+# git is not guaranteed in a fresh distro; ensure it before cloning.
+Info "Ensuring git inside the distro (idempotent)..."
+& wsl.exe -d $Distro -u root -- bash -c "command -v git >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq git; }"
+if ($LASTEXITCODE -ne 0) {
+    Die "Could not ensure git inside WSL (exit $LASTEXITCODE)."
+}
+
+$target = "$WslRepoDir"
 $exists = & wsl.exe -d $Distro -- test -d "$target/.git"
 if ($LASTEXITCODE -eq 0) {
     Ok "Existing clone found at $WslRepoDir (left untouched; remove it manually to force a fresh clone)."
@@ -105,12 +120,11 @@ if ($LASTEXITCODE -eq 0) {
     if ([string]::IsNullOrWhiteSpace($origin)) {
         Die "No 'origin' remote on this checkout and the WSL copy does not exist yet. Add an origin, or clone manually inside WSL: wsl -d $Distro -- git clone <url> $WslRepoDir"
     }
-    Info "Cloning ($origin) into WSL:$WslRepoDir ..."
-    & wsl.exe -d $Distro -u root -- bash -c "rm -rf '$target.tmp' && git clone --depth 1 -- '$origin' '$target.tmp' && mv '$target.tmp' '$target'"
+    Info "Cloning ($origin) into WSL:$WslRepoDir (user: $defaultUser) ..."
+    & wsl.exe -d $Distro -- bash -c "rm -rf ${target}.tmp && git clone --depth 1 -- '$origin' ${target}.tmp && mv ${target}.tmp $target"
     if ($LASTEXITCODE -ne 0) {
         Die "git clone inside WSL failed (exit $LASTEXITCODE). Check that the distro has git (wsl -d $Distro -u root -- apt-get install -y git)."
     }
-    & wsl.exe -d $Distro -u root -- bash -c "chown -R --reference='$target' '$target' 2>/dev/null; true"
     Ok "Cloned into WSL:$WslRepoDir"
 }
 
