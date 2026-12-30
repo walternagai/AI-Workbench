@@ -204,8 +204,9 @@ pending:
     gemma-4-E2B-it-Q8_0 5GB + whisper base.en, relatorios. awbw info exit0
     (Platform cpu; Vulkan llvmpipe), awbw doctor: 26 pass/3 warn/1 fail
     (OpenCL sem plataforma — esperado CPU-only). llama-server ativo: API
-    :8080 resposta 503 'Loading model' no primeiro check (carregando 5GB
-    com RAM 7GB — levar minutos). Fix de defeitos pushados no caminho:
+    :8080 resposta 503 no primeiro check; journalctl confirma 'model loaded'
+    e 'listening on http://localhost:8080' as 20:39 (-03) — PRODUTO ATIVO.
+    Ollama LISTEN 11434. Fix de defeitos pushados no caminho:
     a5b6e9c (pkg-config), 7acdf56 (zstd), a664d2c (binding awbw). Restam
     (opcionais): trocar senha awb; benchmarks nativos Windows/DirectML;
     servicos Docker por config (tudo off por design); CI do push exercitar
